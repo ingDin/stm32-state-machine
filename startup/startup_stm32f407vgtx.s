@@ -57,8 +57,6 @@ defined in linker script */
 Reset_Handler:
   ldr   r0, =_estack
   mov   sp, r0          /* set stack pointer */
-/* Call the clock system initialization function.*/
-  bl  SystemInit
 
 /* Copy the data segment initializers from flash to SRAM */
   ldr r0, =_sdata
@@ -508,6 +506,5 @@ g_pfnVectors:
 	.weak	FPU_IRQHandler
 	.thumb_set FPU_IRQHandler,Default_Handler
 
-	.weak	SystemInit
 
 /************************ (C) COPYRIGHT STMicroelectronics *****END OF FILE****/
