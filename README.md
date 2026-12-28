@@ -1,299 +1,250 @@
 # STM32 LED Control State Machine
-[![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-View%20Runs-blue?style=for-the-badge&logo=githubactions)](https://github.com/ingDin/stm32-state-machine/actions)
 
+Bare-metal C firmware for the **STM32F4 Discovery (STM32F407VGTx)**.
+The onboard USER button cycles a green LED through four operating states.
+The project demonstrates a table-driven finite state machine, periodic GPIO
+sampling, software debounce, non-blocking LED timing, and a software CAN
+loopback interface.
 
-Interrupt‑Driven Input • Non‑Blocking LED Logic • Modular Architecture
+The firmware is built from the Ubuntu terminal using Make, CMake and ARM GCC.
+STM32CubeIDE is optional and can be used for source-level debugging.
 
----
+## Hardware
 
-## Features
-- Interrupt‑driven button input using EXTI  
-- Non‑blocking LED timing logic (no HAL_Delay)  
-- Clean finite‑state machine with guard conditions  
-- Modular architecture split into 4 logical components  
-- Easy to extend with new states or behaviors  
+| Component | Configuration |
+| --- | --- |
+| Microcontroller | STM32F407VGTx, ARM Cortex-M4 |
+| USER button (B1) | PA0, digital input, active high |
+| Green LED (LD4) | PD12, digital output |
+| Time base | SysTick, nominally 1 ms (16 MHz CPU clock assumed) |
+| Programmer/debugger | Onboard ST-LINK via SWD |
 
----
+GPIO and SysTick are configured directly through memory-mapped registers.
+The project does not depend on STM32Cube HAL, an RTOS or CubeMX code generation.
 
-## System Components
+## Getting started on Ubuntu
 
-### Hardware Configuration
+Install the tools:
 
-- Configured **PA0** as external interrupt (**EXTI0**) for the user button  
-- Enabled NVIC interrupt line **EXTI0_IRQn**  
-- Configured **PD12** as output for the user LED
+```bash
+sudo apt update
+sudo apt install build-essential cmake git gcc-arm-none-eabi \
+    binutils-arm-none-eabi libnewlib-arm-none-eabi \
+    openocd stlink-tools gdb-multiarch
+```
 
----
+CMake 3.22 or newer is required. Run the following commands from the repository root.
 
-## Project Structure
+### Build and flash
 
-We organize the firmware into **4 modules**, each with a `.c` and `.h` file:
+```bash
+make build
+make flash
+```
 
-- **app** – central application logic  
-- **state_machine** – all state logic and transitions  
-- **button** – button handling + EXTI interrupt  
-- **led** – LED control and timing  
+The Makefile configures CMake with `cmake/arm-gcc.cmake`, builds the firmware
+using ARM GCC and, for `make flash`, uses OpenOCD to program, verify and reset
+the STM32 through ST-LINK.
 
-This keeps the code clean, testable, and easy to extend.
+| Command | Purpose |
+| --- | --- |
+| `make` or `make build` | Configure and build (Debug by default) |
+| `make configure` | Configure CMake and export compile commands |
+| `make build BUILD_TYPE=Release` | Build an optimized release |
+| `make flash` | Build, program, verify and reset the board |
+| `make clean` | Remove the generated build directory |
+| `st-info --probe` | Check ST-LINK and target detection |
+| `st-flash reset` | Reset the target without reflashing |
 
----
+Build artifacts:
 
-## File Layout
+- `build/control_led.elf` — executable with debug symbols in Debug builds
+- `build/control_led.bin` — raw firmware binary
+- `build/control_led.map` — linker memory map
+- `build/compile_commands.json` — compilation database
 
-## 📁 Project Structure
+### Ubuntu in VirtualBox
 
-    APP  
-    │  
-    ├── **Inc/**  
-    │   ├── app.h  
-    │   ├── button.h  
-    │   ├── config.h  
-    │   ├── guards.h  
-    │   ├── hal_wrapper.h  
-    │   ├── led.h  
-    │   └── state_machine.h  
-    │  
-    └── **Src/**  
-        ├── app.c  
-        ├── button.c  
-        ├── guards.c  
-        ├── hal_wrapper.c  
-        ├── led.c  
-        └── state_machine.c
+The project was developed on Ubuntu running in VirtualBox on Windows 11.
+Connect the board using its ST-LINK USB port and assign the ST-LINK device
+to the Ubuntu guest through **Devices → USB** in VirtualBox.
 
----
+Check the connection:
 
-## Module Explanations
+```bash
+lsusb
+st-info --probe
+```
 
-### **app module**
-- Acts as the central entry point of the firmware  
-- Initializes hardware, configures GPIO, EXTI, and timers  
-- Initializes all other modules (button, LED, state machine)  
-- Runs the main application loop  
-- Delegates behavior to the state machine without blocking  
-- Ensures the system remains responsive at all times  
+The probe should identify the STM32F4 target (chip ID `0x413`).
+If only ST-LINK is detected but the target is unknown, stop any active debug
+session and reconnect the USB device. Ensure it is assigned to the guest
+again before retrying.
 
-### **state_machine module**
-- Contains the full state transition table  
-- Defines actions for each state (OFF, ON, BLINK_SLOW, BLINK_FAST)  
-- Evaluates guard conditions such as debounce and system readiness  
-- Handles event dispatching from the button module  
-- Provides a clean abstraction for system behavior  
-- Ensures transitions remain predictable and testable  
-
-### **button module**
-- Configures PA0 as EXTI0 input on falling edge  
-- Implements HAL_GPIO_EXTI_Callback to capture button events  
-- Handles debouncing and event filtering  
-- Exposes clean events to the state machine (e.g., BTN_PRESS)  
-- Keeps interrupt logic isolated from application logic  
-- Ensures button handling is reliable and modular  
-
-### **led module**
-- Controls PD12 LED output (ON, OFF, toggle)  
-- Implements non‑blocking timing for blinking  
-- Abstracts hardware access behind simple functions  
-- Allows the state machine to request LED behavior without delays  
-- Maintains internal timing state for blink intervals  
-- Keeps LED logic independent from the rest of the system  
-
----
-
-## Logic Flowchart
+## Firmware architecture
 
 ```mermaid
 flowchart TD
-
-    A([START]) --> B[System Initialization<br/>Configure GPIO, EXTI, timers<br/>state = OFF]
-    B --> C[Enable Interrupts]
-    C --> D[MAIN LOOP]
-    D --> E[Execute Current State<br/>OFF → LED off<br/>ON → LED on<br/>BLINK → toggle on timer]
-    E --> D
+    ST["SysTick_Handler (1 ms)"] --> T["Millisecond counter"]
+    M["main / app_run"] --> A["app_tick"]
+    T --> A
+    A -->|"New millisecond"| B["button_tick: PA0 sampling"]
+    B --> D["Debounce: 20 consecutive samples"]
+    D -->|"PRESS / RELEASE callback"| F["FSM event handler"]
+    A --> S["sm_tick: current state action"]
+    F --> S
+    S --> L["LED timing and HAL wrapper"]
+    L --> P["PD12 LED"]
+    F -->|"State transition frame"| C["RAM CAN loopback"]
+    A -->|"Drain receive queue"| C
 ```
 
----
+The main loop is cooperative: it continuously executes `app_tick()`.
+Button sampling is scheduled at a nominal 1 ms interval, while FSM actions
+and CAN receive polling execute on each loop iteration. There are no blocking
+delays in the normal button and LED processing path.
 
-## Interrupt Handling Flow
+### Button sampling and debounce
 
-```mermaid
-flowchart TD
+The button is read directly from bit 0 of `GPIOA_IDR`. EXTI is not used.
 
-    A[BUTTON PRESS ISR] --> B[Check Guards<br/>debounce OK?<br/>system ready?]
-    B --> C[Determine Next State<br/>via Transition Table]
-    C --> D[Update State<br/>Reset Blink Timer]
-    D --> E[Return From Interrupt]
-```
+1. SysTick increments a volatile 32-bit millisecond counter.
+2. `app_tick()` calls `button_tick()` when at least 1 ms has elapsed since
+   the previous sample.
+3. Each call reads PA0 anew. If the level differs from the accepted stable
+   state, the debounce counter increases; otherwise, it resets.
+4. After 20 consecutive differing samples, the stable state is updated and a
+   PRESS or RELEASE event is delivered through the registered callback.
 
----
+The nominal debounce time is approximately 20 ms. If the main loop is delayed,
+samples are not artificially replayed, so validation can take longer. Timing
+comparisons use unsigned elapsed-time arithmetic to handle counter wraparound.
 
-## State Machine Diagram
+### Finite state machine
 
 ```mermaid
 stateDiagram-v2
     [*] --> OFF
-
-    OFF --> ON : BTN_PRESS / debounce_ok
-    ON --> BLINK_SLOW : BTN_PRESS / system_ready
-    BLINK_SLOW --> BLINK_FAST : BTN_PRESS / debounce_ok
-    BLINK_FAST --> OFF : BTN_PRESS / system_ready
-
-    state OFF        { [*] --> idle }
-    state ON         { [*] --> steady }
-    state BLINK_SLOW { [*] --> blink_1s }
-    state BLINK_FAST { [*] --> blink_200ms }
+    OFF --> ON: BTN_PRESS
+    ON --> BLINK_SLOW: BTN_PRESS
+    BLINK_SLOW --> BLINK_FAST: BTN_PRESS
+    BLINK_FAST --> OFF: BTN_PRESS
 ```
 
----
+| State | LED behavior |
+| --- | --- |
+| `STATE_OFF` | Off (initial state) |
+| `STATE_ON` | Continuously on |
+| `STATE_BLINK_SLOW` | Toggle every 1000 ms |
+| `STATE_BLINK_FAST` | Toggle every 200 ms |
 
-## Pseudocode (Simplified, Clean, Copy‑Friendly)
+Each accepted press advances the FSM once. Release events are generated by
+the button module but do not cause a state transition. Holding the button
+does not repeatedly advance the FSM.
 
-```
-states = [OFF, ON, BLINK_SLOW, BLINK_FAST]
-current_state = OFF
-last_toggle_time = now()
-led_state = OFF
+Transitions are selected from a table containing the source state, event,
+guard and destination. The current guard, `tguard()`, always returns true.
+Entry, exit and per-state actions are dispatched using function-pointer tables.
+LED blink timing is based on elapsed milliseconds, not loop iterations.
+The separate FSM `state_timer` variable counts calls to `sm_tick()`,
+not elapsed milliseconds.
 
-function timer_expired(interval):
-    return (now() - last_toggle_time) >= interval
+### CAN loopback
 
-function action_off():
-    led_state = OFF
+Both the application and FSM use the generic `can_driver_t` interface.
+The active backend is `CAN_LOOPBACK`, a software ring buffer in RAM.
 
-function action_on():
-    led_state = ON
+Each FSM transition attempts to enqueue a frame with ID `0x100`, DLC `2`,
+and payload bytes `[previous_state, next_state]`. The application drains
+the receive queue. This is not hardware CAN communication: no physical CAN
+bus, transceiver configuration or external node is required.
 
-function action_blink(interval):
-    if timer_expired(interval):
-        led_state = NOT led_state
-        last_toggle_time = now()
+## Project structure
 
-actions = {
-    OFF:        action_off,
-    ON:         action_on,
-    BLINK_SLOW: () => action_blink(1000),
-    BLINK_FAST: () => action_blink(200)
-}
-
-transitions = [
-    (OFF,        "BTN_PRESS", debounce_ok, ON),
-    (ON,         "BTN_PRESS", system_ready, BLINK_SLOW),
-    (BLINK_SLOW, "BTN_PRESS", debounce_ok, BLINK_FAST),
-    (BLINK_FAST, "BTN_PRESS", system_ready, OFF)
-]
-
-function next_state(current, event):
-    for each (state, input, guard, target) in transitions:
-        if state == current AND input == event AND guard():
-            return target
-    return current
-
-interrupt BUTTON_PRESS:
-    new_state = next_state(current_state, "BTN_PRESS")
-    if new_state != current_state:
-        current_state = new_state
-        last_toggle_time = now()
-
-main loop:
-    actions[current_state]()
+```text
+.
+├── app/
+│   ├── inc/                     # Application interfaces
+│   ├── src/                     # App, FSM, button, LED, guards, CAN and wrapper
+│   └── CMakeLists.txt           # Application logic library
+├── core/
+│   ├── inc/stm32f4xx.h          # Register definitions
+│   └── src/                     # Main, syscalls and heap support
+├── drivers/
+│   ├── gpio/                    # PD12 LED output
+│   ├── time/                    # SysTick time base
+│   └── user_button/             # PA0 input initialization
+├── startup/                     # Cortex-M startup and vector table
+├── cmake/arm-gcc.cmake          # ARM cross-compilation toolchain
+├── stm32f407vgtx_flash.ld        # Active Flash linker script
+├── stm32f407vgtx_ram.ld          # Alternative RAM linker script
+├── CMakeLists.txt               # Firmware build definition
+├── Makefile                     # Terminal build and flash commands
+└── LICENSE
 ```
 
----
+## Debugging
 
-## How It Works
+### STM32CubeIDE (optional)
 
-The system uses:
+Use the IDE as a debugger with the externally built ELF rather than generating
+a separate firmware build.
 
-- **EXTI interrupts** to detect button presses  
-- **Guard conditions** to validate transitions  
-- **A clean transition table** to determine next states  
-- **Non‑blocking timing** to blink LEDs without delays  
-- **A main loop** that only executes the action of the current state  
+1. Build with `make build BUILD_TYPE=Debug`.
+2. Create or open an STM32F407 debug project/configuration.
+3. Set the C/C++ application to the absolute path of
+   `build/control_led.elf` in this repository.
+4. Disable automatic build before launch, or configure an external builder
+   that runs `make build` from the repository root.
+5. Select the ST-LINK/SWD debugger, configure firmware download and launch
+   the Debug session.
 
-This keeps the firmware responsive, modular, and easy to extend.
+The current workspace configuration is local and is not included in the
+repository. Breakpoints, Expressions, Variables and SFRs can be used to
+inspect firmware execution and peripheral registers. Startup `printf`
+messages use the ITM stimulus port, not a UART; viewing them requires
+appropriate trace configuration.
 
----
+### Terminal debugging
 
-## Testing (TDD Approach)
+After building the Debug firmware, start OpenOCD in one terminal:
 
-This project follows a **Test‑Driven Development (TDD)** workflow to ensure each module remains predictable, isolated, and easy to extend.
+```bash
+openocd -f interface/stlink.cfg -f target/stm32f4x.cfg
+```
 
-### TDD Workflow
-1. **Write a failing test** for a new behavior (state transition, debounce rule, LED timing).
-2. **Implement the minimal code** required to make the test pass.
-3. **Refactor** while keeping all tests green.
-4. **Repeat** for each new state, event, or timing rule.
+In a second terminal:
 
-This approach ensures the state machine evolves safely and remains fully testable.
+```bash
+gdb-multiarch build/control_led.elf
+```
 
-### Test Directory Structure
-Tests mirror the module layout to keep responsibilities clear:
+Then run the following in GDB:
 
-    UNIT_TESTS  
-    │  
-    ├── extract_tests.py  
-    ├── test_runner.c  
-    │  
-    ├── **docs/**  
-    │   ├── TEST_PLAN.md  
-    │   ├── TEST_SPEC_APP.md  
-    │   ├── TEST_SPEC_BUTTON.md  
-    │   ├── TEST_SPEC_LED.md  
-    │   ├── TEST_SPEC_STATE_MACHINE.md  
-    │   └── TEST_STRATEGY.md  
-    │  
-    ├── **Fakes/**  
-    │   ├── **Inc/**  
-    │   │   ├── fake_fsm.h  
-    │   │   ├── fake_hal.h  
-    │   │   └── fake_tguard.h  
-    │   │  
-    │   └── **Src/**  
-    │       ├── fake_fsm.c  
-    │       ├── fake_hal.c  
-    │       └── fake_tguard.c  
-    │  
-    ├── **Unit/**  
-    │   ├── **Inc/**  
-    │   │   ├── test_app.h  
-    │   │   ├── test_button.h  
-    │   │   ├── test_led.h  
-    │   │   └── test_state_machine.h  
-    │   │  
-    │   └── **Src/**  
-    │       ├── test_app.c  
-    │       ├── test_button.c  
-    │       ├── test_led.c  
-    │       └── test_state_machine.c  
-    │  
-    └── **Unity/**  
-        ├── **Inc/**  
-        │   ├── unity.h  
-        │   └── unity_internals.h  
-        │  
-        └── **Src/**  
-            └── unity.c
+```gdb
+target extended-remote localhost:3333
+monitor reset halt
+load
+monitor reset halt
+break main
+continue
+```
 
-___
+Do not run the IDE's ST-LINK debug session and OpenOCD at the same time.
 
-### Unit Test Suite (Current Focus)
-The initial suite validates each module **in isolation**:
-- State transition logic  
-- Guard conditions (debounce, readiness)  
-- LED timing behavior  
-- Button event generation  
+## Hardware verification
 
-These tests provide a solid foundation before introducing system‑level checks.
+After flashing, verify that:
 
-### Integration Tests (Future Extension)
-Once the unit suite is stable, it will be extended with integration tests covering the full event pipeline:
+- The LED starts off.
+- Four successive press/release cycles produce ON → BLINK_SLOW →
+  BLINK_FAST → OFF.
+- Holding the button produces only one transition.
+- Releasing the button does not advance the FSM.
 
-    EXTI interrupt → button module → state machine → LED behavior
+Automated tests and coverage are not currently included. A new host-side
+test framework can be introduced independently of the firmware build.
 
-This ensures the system behaves correctly under real execution conditions.
+## License
 
----
-
-## Next Steps
-- Extend the state machine to include additional states
-- Introduce UART debug output to monitor system behavior
-- Implement integration tests for system‑level behavior
+See [LICENSE](LICENSE).

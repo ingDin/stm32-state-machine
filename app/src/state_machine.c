@@ -6,7 +6,7 @@
  * transitions, executes entry/exit/state actions, maintains an internal
  * state timer, and sends a CAN frame whenever a state transition occurs.
  * LED behavior is delegated to the LED driver, while CAN reporting uses
- * the generic CAN interface (loopback in TEST mode).
+ * the generic CAN interface (RAM-based loopback).
  */
 
 #include "state_machine.h"

@@ -1,5 +1,5 @@
 /**
- * @file tguard.c
+ * @file guards.c
  * @brief Default FSM transition guard implementation.
  *
  * This module provides the simplest possible guard function: an

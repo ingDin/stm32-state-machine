@@ -9,26 +9,19 @@
  *
  * Events are forwarded to the registered callback, typically the FSM.
  *
- * In production mode, raw input is sampled from GPIOA (PA0).
- * In TEST mode, raw_level is controlled by the unit tests.
+ * Raw input is sampled from GPIOA (PA0).
  */
 
 #include "button.h"
 
-#if !defined(TEST)
 #include "stm32f4xx.h"
-#endif
 
 #include <stddef.h>
 
 /** Number of consecutive samples required to confirm a state change */
 #define DEBOUNCE_TICKS 20U
 
-#if defined(TEST)
-button_state_t btn = {0}; /**< Exposed for unit testing */
-#else
-static button_state_t btn = {0}; /**< Hidden in production mode */
-#endif
+static button_state_t btn = {0};
 
 /**
  * @brief Callback invoked when a button event is detected.
@@ -49,10 +42,8 @@ void button_init(void)
 
 void button_tick(void)
 {
-#if !defined(TEST)
     /* Sample PA0 input level at every tick */
     btn.raw_level = (GPIOA_IDR >> 0) & 1;
-#endif
 
     /* Debounce logic */
     if (btn.raw_level != btn.stable_state)

@@ -1,6 +1,6 @@
 /**
  * @file can_loopback.h
- * @brief RAM‑based CAN loopback driver for testing.
+ * @brief RAM-based CAN loopback driver.
  *
  * This module provides a simple CAN backend that stores transmitted frames
  * in an internal ring buffer and returns them through receive(). It allows
@@ -13,7 +13,7 @@
  *   - CAN_LOOPBACK.receive() dequeues the oldest pending frame
  *
  * The driver implements the generic can_driver_t interface defined in
- * can_if.h and can be substituted for hardware CAN in TEST builds.
+ * can_if.h and is the current firmware backend.
  */
 
 #ifndef CAN_LOOPBACK_H
@@ -25,7 +25,7 @@
  * @brief Loopback CAN driver instance.
  *
  * Provides init(), send(), and receive() operations backed by an internal
- * RAM buffer. Suitable for deterministic unit testing.
+ * RAM buffer.
  */
 extern const can_driver_t CAN_LOOPBACK;
 

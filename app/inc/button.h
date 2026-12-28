@@ -12,7 +12,6 @@
  *   - Debounce filtering
  *   - Stable state tracking (pressed / released)
  *   - Event callback for press/release notifications
- *   - TEST mode support via exported button_state_t instance
  */
 
 #ifndef BUTTON_H
@@ -33,15 +32,6 @@ typedef struct
     int stable_state;       /**< Debounced stable state (0 or 1) */
     unsigned int debounce;  /**< Debounce counter */
 } button_state_t;
-
-#if defined(TEST)
-/**
- * @brief Exposed button instance for TEST mode.
- *
- * Allows unit tests to inspect and manipulate internal button state.
- */
-extern button_state_t btn;
-#endif
 
 /**
  * @brief Callback type for delivering button events.

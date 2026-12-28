@@ -3,17 +3,15 @@
  * @brief Application control layer: initialization and periodic updates.
  *
  * The application module coordinates the system’s high‑level behavior by
- * initializing all components and providing a periodic tick function that
+ * initializing application components and providing a cooperative tick function that
  * updates button logic and the finite state machine (FSM).
  *
  * Integrated modules:
  *   - Button handler (debounce + event generation)
  *   - FSM (LED behavior control)
  *   - LED driver (ON/OFF/blink actions)
- *   - HAL or fake HAL (depending on build mode)
- *
- * All hardware access is abstracted through hal_wrapper.c or fake_hal.c
- * in TEST mode, keeping the app layer platform‑independent.
+ *   - RAM-based CAN loopback
+ *   - Millisecond time driver for scheduling button samples
  */
 
 #ifndef APP_H
@@ -23,7 +21,6 @@
  * @brief Initialize all application modules.
  *
  * Performs:
- *   - HAL reset (in TEST mode)
  *   - CAN driver initialization
  *   - Button initialization + FSM event callback registration
  *   - FSM initialization and entry action execution
@@ -31,10 +28,10 @@
 void app_init(void);
 
 /**
- * @brief Single periodic application tick.
+ * @brief Single application loop iteration.
  *
  * Executes:
- *   - button_tick(): debouncing + event dispatch
+ *   - button_tick(): debouncing + event dispatch when a new millisecond is observed
  *   - sm_tick(): per‑state FSM actions
  *   - CAN RX polling via can->receive()
  */

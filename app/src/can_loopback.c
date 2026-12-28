@@ -4,11 +4,11 @@
  *
  * This module implements a simple CAN backend that stores transmitted
  * frames in an internal ring buffer and returns them through receive().
- * It provides deterministic behavior for unit tests and allows higher‑level
- * modules to exercise CAN logic without requiring hardware support.
+ * It allows higher-level modules to exercise CAN logic without requiring
+ * a physical CAN controller or bus.
  *
  * The driver conforms to the generic can_driver_t interface and is used
- * as a drop‑in replacement for hardware CAN in TEST builds.
+ * as the current CAN backend in the firmware.
  */
 
 #include "can_if.h"

@@ -4,8 +4,7 @@
  *
  * This module implements a simple, instance‑based LED driver that toggles
  * the LED when a configurable period has elapsed. Timing is derived from
- * hal_get_tick(), allowing deterministic behavior in both hardware and
- * TEST mode (via fake_hal).
+ * hal_get_tick(), using the SysTick-based millisecond clock.
  *
  * Features:
  *   - Instance‑based LED configuration
@@ -43,7 +42,7 @@ void led_init(Led *led, uint32_t period_ms);
 /**
  * @brief Periodic LED processing.
  *
- * Must be called frequently (main loop or timer interrupt). Toggles the LED
+ * Must be called frequently from the main loop. Toggles the LED
  * when the configured period has elapsed since last_tick.
  *
  * @param led Pointer to LED instance.

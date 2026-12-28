@@ -4,25 +4,17 @@
  *
  * This module implements the runtime behavior of the LED driver: it tracks
  * elapsed time using hal_get_tick() and toggles the LED when its configured
- * period expires. The logic is instance‑based and fully compatible with
- * fake_hal in TEST mode, ensuring deterministic unit testing.
+ * period expires. The logic is instance-based and non-blocking.
  */
 
 #include "led.h"
 #include "hal_wrapper.h"
-
-#if defined(TEST)
-#include "fake_hal.h"
-#endif
 
 void led_init(Led *led, uint32_t period_ms)
 {
     led->period_ms = period_ms;
     led->last_tick = hal_get_tick();
 
-#if defined(TEST)
-    fake_hal_reset_toggle_count();
-#endif
 }
 
 void led_tick(Led *led)

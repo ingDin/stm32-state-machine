@@ -3,9 +3,7 @@
  * @brief Minimal hardware abstraction layer for timing and LED control.
  *
  * This module provides a small, stable API that hides STM32‑specific
- * details behind simple functions. Higher‑level modules (FSM, LED driver,
- * button handler) interact only with this wrapper, allowing seamless
- * replacement with fake_hal.c in TEST mode.
+ * details behind simple functions used by the FSM and LED module.
  *
  * Responsibilities:
  *   - Provide a unified millisecond tick source

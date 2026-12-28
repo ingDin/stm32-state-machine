@@ -5,8 +5,7 @@
  * This module implements the runtime behavior of the HAL wrapper: it
  * forwards LED GPIO operations to gpio.c and retrieves the millisecond
  * tick from time.c. Higher‑level modules use this layer to remain fully
- * independent of STM32‑specific HAL/LL details. In TEST mode, the same
- * API is provided by fake_hal.c for deterministic unit testing.
+ * independent of STM32-specific register details.
  */
 
 #include "hal_wrapper.h"
