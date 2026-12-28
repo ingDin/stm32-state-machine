@@ -14,7 +14,6 @@ add_subdirectory(app)
 
 add_executable(control_led.elf
     core/src/main.c
-    core/src/stm32f4xx_it.c
     core/src/syscalls.c
     core/src/sysmem.c
 

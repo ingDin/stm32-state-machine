@@ -1,3 +1,4 @@
+
 /**
  ******************************************************************************
  * @file           : main.c
@@ -27,8 +28,6 @@
 #warning "FPU is not initialized, but the project is compiling for an FPU. Please initialize the FPU before use."
 #endif
 
-//extern volatile int button_pressed;
-
 int main(void)
 {
     // Initialize SysTick (1ms tick)
@@ -37,12 +36,11 @@ int main(void)
     // Initialize LED PD12
     gpio_init();
 
-    // Initialize user button PA0 + EXTI0
+    // Initialize user button PA0 (polling mode)
     user_button_init();
 
     printf("System ready!\n");
 
     app_init();
     app_run();
-
 }

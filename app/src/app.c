@@ -15,12 +15,17 @@
 #include "state_machine.h"
 #include "can_if.h"
 #include "can_loopback.h"
+#include "time.h"
 
 #if defined(TEST)
 #include "fake_hal.h"
 #endif
 
 static const can_driver_t *can = &CAN_LOOPBACK;
+
+#define BUTTON_PERIOD_MS 1U
+
+static uint32_t last_button_tick = 0;
 
 void app_init(void)
 {
@@ -32,15 +37,24 @@ void app_init(void)
     button_init();
     button_set_callback(sm_handle_event);
     sm_init();
+    last_button_tick = get_tick_count();
 }
 
 void app_tick(void)
 {
-    button_tick();
+    uint32_t now = get_tick_count();
+
+    /* Periodic button sampling */
+    if ((now - last_button_tick) >= BUTTON_PERIOD_MS)
+    {
+        last_button_tick = now;
+        button_tick();
+    }
+
     sm_tick();
 
     can_frame_t f;
-    // CRX CAN
+
     while (can->receive(&f))
     {
         /* CAN RX frame available */
