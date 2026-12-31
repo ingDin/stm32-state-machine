@@ -12,13 +12,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install MinGW + Python + gcovr
+      - name: Install MinGW and Python dependencies
         run: |
           choco install mingw --yes
           python -m pip install --upgrade pip
-          pip install gcovr
+          python -m pip install gcovr
 
-      - name: Configure CMake for UNIT tests (GCC)
+      - name: Configure CMake for UNIT tests
         env:
           CC: gcc
           CXX: g++
@@ -30,7 +30,7 @@ jobs:
       - name: Run UNIT tests
         run: ctest --test-dir build_unit --output-on-failure
 
-      - name: Generate Coverage (gcovr)
+      - name: Generate Coverage
         run: |
           gcovr -r . --object-directory build_unit --exclude "Tests/Integration" --exclude "Tests/Integration/*" --xml-pretty -o coverage.xml
           gcovr -r . --object-directory build_unit --exclude "Tests/Integration" --exclude "Tests/Integration/*" --html-details -o coverage.html
@@ -43,7 +43,7 @@ jobs:
             coverage.xml
             coverage.html
 
-    integration-tests:
+  integration-tests:
     runs-on: windows-latest
     needs: unit-tests
 
