@@ -43,7 +43,7 @@ jobs:
             coverage.xml
             coverage.html
 
-  integration-tests:
+    integration-tests:
     runs-on: windows-latest
     needs: unit-tests
 
@@ -51,17 +51,24 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Python & pytest
+      - name: Install MinGW and Python dependencies
         run: |
+          choco install mingw --yes
           python -m pip install --upgrade pip
-          pip install pytest
+          python -m pip install pytest
 
-      - name: Configure CMake for INTEGRATION tests (MSVC)
-        run: cmake -S Tests/Integration -B build_integration
+      - name: Configure integration tests
+        run: |
+          cmake -S Tests/Integration -B build_integration -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc
 
-      - name: Build Integration Tests (DLL)
-        run: cmake --build build_integration --config Release
+      - name: Remove existing DLL
+        run: |
+          Remove-Item "Tests/Integration/lib/libstm32_sm.dll" -ErrorAction SilentlyContinue
 
-      - name: Run Integration Tests
-        working-directory: Tests/Integration
-        run: pytest -vv
+      - name: Build integration tests
+        run: cmake --build build_integration
+
+      - name: Run integration tests
+        run: |
+          $env:LIB_STM32_PATH = (Resolve-Path "Tests/Integration/lib/libstm32_sm.dll").Path
+          python -m pytest -vv Tests/Integration/tests

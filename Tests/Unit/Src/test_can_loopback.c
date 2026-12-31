@@ -10,6 +10,7 @@
  *   - multiple test vectors using a parameterized table
  */
 
+#include "unity.h"
 #include "test_can_loopback.h"
 #include "can_loopback.h"
 #include <string.h>
@@ -39,8 +40,11 @@ static bool run_single_test(const can_test_case_t *tc)
 
     can_frame_t rx;
 
-    assert(CAN_LOOPBACK.send(&tx));
-    assert(CAN_LOOPBACK.receive(&rx));
+    if (!CAN_LOOPBACK.send(&tx))
+        return false;
+
+    if (!CAN_LOOPBACK.receive(&rx))
+        return false;
 
     /* Validate frame integrity */
     if (rx.id != tc->id) return false;
@@ -63,4 +67,9 @@ bool test_can_loopback_run(void)
     }
 
     return true;
+}
+
+void test_can_loopback_parameterized(void)
+{
+    TEST_ASSERT_TRUE(test_can_loopback_run());
 }

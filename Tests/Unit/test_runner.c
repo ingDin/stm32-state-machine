@@ -5,6 +5,7 @@
 #include "test_button.h"
 #include "test_state_machine.h"
 #include "test_app.h"
+#include "test_can_loopback.h"
 
 typedef void (*test_fn_t)(void);
 
@@ -16,6 +17,7 @@ typedef struct
 
 static const test_entry_t tests[] = {
     {"test_state_transitions", test_state_transitions_parameterized},
+    {"test_blink_toggles_led_after_interval", test_blink_toggles_led_after_interval_parameterized},
     {"test_blink_timeout", test_blink_timeout_behavior_parameterized},
     {"test_timer_resets", test_timer_resets_on_state_change_parameterized},
     {"test_next_state_returns", test_next_state_returns_current_when_no_transition_parameterized},
@@ -31,6 +33,7 @@ static const test_entry_t tests[] = {
     {"test_app_tick_no_event", test_app_tick_no_event_parameterized},
     {"test_app_tick_bounce", test_app_tick_bounce_parameterized},
     {"test_app_tick_stable_no_new_event", test_app_tick_stable_no_new_event_parameterized},
+    {"test_can_loopback", test_can_loopback_parameterized},
 };
 
 
@@ -51,5 +54,6 @@ int main(int argc, char **argv)
     }
 
     printf("ERROR: Unknown test executable: %s\n", exe);
-    return UNITY_END();
+    UNITY_END();
+    return 1;
 }

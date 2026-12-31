@@ -27,4 +27,6 @@ typedef struct {
     uint8_t  payload[8];
 } can_test_case_t;
 
+void test_can_loopback_parameterized(void);
+
 #endif
