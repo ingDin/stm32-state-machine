@@ -1,6 +1,9 @@
 # STM32 LED Control State Machine
 
-![Animated FSM demonstration: PA0 button presses cycle through four PD12 LED modes](docs/assets/fsm-demo.gif)
+![Animated FSM demonstration: PA0 button presses cycle through four PD12 LED modes](Docs/Assets/fsm-demo.gif)
+
+*Illustrative FSM simulation created with ChatGPT assistance,
+based on the project's actual behavior.*
 
 [![Windows CI](https://img.shields.io/badge/Windows%20CI-View%20workflow%20runs-blue?logo=githubactions)](https://github.com/ingDin/stm32-state-machine/actions/workflows/tests.yml)
 [![Language](https://img.shields.io/badge/Language-C-blue)](App/)
@@ -48,15 +51,15 @@ The FSM uses a transition table, guards and entry, exit and state actions. Blink
 | [Drivers/](Drivers/) | Bare-metal GPIO, SysTick and user button drivers |
 | [Tests/](Tests/) | Unity component tests (including the bundled Unity framework), pytest integration tests and shared hardware test doubles |
 | [.github/workflows/](.github/workflows/) | Windows CI |
-| [docs/](docs/) | Project documentation |
+| [Docs/](Docs/) | Project documentation |
 | [CMakeLists.txt](CMakeLists.txt), [run_tests.py](run_tests.py) | Host test build configuration and Windows test automation |
 
 ## Documentation
 
-- [Components and firmware architecture](docs/components.md) – responsibilities, data flow, drivers and FSM behavior.
-- [Testing strategy and test cases](docs/testing.md) – Unity, pytest, state transition testing and the current test inventory.
-- [CMake build configuration](docs/cmake.md) – how the host executables, shared library, test registration and coverage targets are generated.
-- [Running the tests](docs/run-tests.md) – local prerequisites, Windows and Linux commands, and CI.
+- [Components and firmware architecture](Docs/components.md) – responsibilities, data flow, drivers and FSM behavior.
+- [Testing strategy and test cases](Docs/testing.md) – Unity, pytest, state transition testing and the current test inventory.
+- [CMake build configuration](Docs/cmake.md) – how the host executables, shared library, test registration and coverage targets are generated.
+- [Running the tests](Docs/run-tests.md) – local prerequisites, Windows and Linux commands, and CI.
 
 ## Build and verification
 
@@ -68,7 +71,7 @@ The host test infrastructure was originally designed for **Windows**, using MinG
 python run_tests.py
 ```
 
-The script recreates the local `build/` directory, builds the tests, runs CTest and generates coverage. See [running the tests](docs/run-tests.md) for the required tools and the manual Linux workflow.
+The script recreates the local `build/` directory, builds the tests, runs CTest and generates coverage. See [running the tests](Docs/run-tests.md) for the required tools and the manual Linux workflow.
 
 There are 18 Unity component test functions and 8 pytest software integration tests. They exercise the application logic using simulated input and time, without requiring an STM32 board. They do not establish correctness of the physical peripherals.
 
