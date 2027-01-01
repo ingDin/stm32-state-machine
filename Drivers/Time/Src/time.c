@@ -40,13 +40,3 @@ uint32_t get_tick_count(void)
 {
     return tick_count;
 }
-
-/*
- * Millisecond delay using the tick counter.
- * This does not rely on COUNTFLAG and works regardless of SysTick reload value.
- */
-void delay_ms(uint32_t ms)
-{
-    uint32_t start = get_tick_count();
-    while ((get_tick_count() - start) < ms);
-}

@@ -18,17 +18,20 @@ Makefile
 
 # Python cache
 __pycache__/
+.pytest_cache/
 *.pyc
 
 # Object files
 *.o
 *.obj
 
-# Binaries (MCU outputs)
+# Binaries (MCU and generated host libraries)
 *.elf
 *.bin
 *.hex
 *.map
+*.dll
+*.so
 
 # Test results
 Test_results/

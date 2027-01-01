@@ -5,7 +5,6 @@
  * This test suite verifies:
  *   - correct initialization
  *   - correct send/receive behavior
- *   - FIFO ordering
  *   - payload integrity
  *   - multiple test vectors using a parameterized table
  */
@@ -14,7 +13,6 @@
 #include "test_can_loopback.h"
 #include "can_loopback.h"
 #include <string.h>
-#include <assert.h>
 
 /* ---------------- Parameterized Test Vectors ---------------- */
 
@@ -56,9 +54,10 @@ static bool run_single_test(const can_test_case_t *tc)
 
 /* ---------------- Test Runner ---------------- */
 
-bool test_can_loopback_run(void)
+static bool test_can_loopback_run(void)
 {
-    CAN_LOOPBACK.init();
+    if (!CAN_LOOPBACK.init())
+        return false;
 
     for (int i = 0; i < test_case_count; i++)
     {

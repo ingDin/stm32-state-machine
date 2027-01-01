@@ -1,9 +1,6 @@
 /**
  * @file test_app.c
- * @brief Tests debounced button events generated through app_tick().
- *
- * Validates press and release event generation using parameterized ISR
- * sequences and debounce timing.
+ * @brief Unity tests for application initialization and button events.
  */
 
 #include "unity.h"
@@ -13,216 +10,162 @@
 #include "fake_button_isr.h"
 #include "button.h"
 #include "test_app.h"
-#include "state_machine.h"
 
-// A single parameter structure used for both PRESS and RELEASE tests.
-// sequence[] contains: ISR level + 3 debounce ticks.
 typedef struct
 {
-    int sequence[4];
-    event_t expected_event;
-} button_test_t;
+    const char *description;
+    int levels[8];
+    unsigned int length;
+} input_case_t;
 
-// ---------------------------------------------------------
-// Parameterized test: EVENT_BTN_PRESS (stable_state 0 -> raw_level 1)
-// Requires: ISR + 3 debounce ticks
-// ---------------------------------------------------------
+/* app_init installs the real FSM callback. Replace it explicitly for tests
+ * that observe events at the application/button boundary. */
+static void init_event_test(void)
+{
+    app_init();
+    fake_fsm_reset();
+    button_set_callback(fake_fsm_push_event);
+}
+
+static void tick_app(void)
+{
+    fake_hal_set_tick(hal_get_tick() + 1);
+    app_tick();
+}
+
+static void run_sequence(const int *levels, unsigned int length)
+{
+    for (unsigned int i = 0; i < length; i++)
+    {
+        fake_button_isr(levels[i]);
+        tick_app();
+    }
+}
+
+static void establish_pressed_state(void)
+{
+    const int press[] = {1, 1, 1};
+    run_sequence(press, sizeof(press) / sizeof(press[0]));
+
+    /* Prove the callback is connected before checking for no later events. */
+    TEST_ASSERT_TRUE(button_is_pressed());
+    TEST_ASSERT_EQUAL(EVENT_BTN_PRESS, fake_fsm_last_event());
+    TEST_ASSERT_EQUAL_UINT32(1, fake_fsm_event_count());
+    fake_fsm_reset();
+}
+
 void test_app_tick_press_parameterized(void)
 {
-    button_test_t tests[] = {
-        {.sequence = {1, 1, 1, 1}, .expected_event = EVENT_BTN_PRESS},
-        {.sequence = {1, 1, 1, 1}, .expected_event = EVENT_BTN_PRESS},
-        {.sequence = {1, 1, 1, 1}, .expected_event = EVENT_BTN_PRESS}};
+    const input_case_t cases[] = {
+        {"Press at debounce threshold", {1, 1, 1}, 3},
+        {"Bounce then stable press", {1, 0, 1, 1, 1}, 5},
+        {"Press followed by a held level", {1, 1, 1, 1, 1}, 5},
+    };
 
-    const int num_tests = sizeof(tests) / sizeof(tests[0]);
-
-    for (int i = 0; i < num_tests; i++)
+    for (unsigned int i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
-        fake_hal_reset();
-        fake_fsm_reset();
-        button_init();
-        sm_init();
+        init_event_test();
+        run_sequence(cases[i].levels, cases[i].length);
 
-        // ISR + 3 debounce ticks
-        for (int t = 0; t < 4; t++)
-        {
-            fake_button_isr(tests[i].sequence[t]);
-            fake_hal_set_tick(t);
-            app_tick();
-        }
-
-        TEST_ASSERT_EQUAL(tests[i].expected_event, fake_fsm_last_event());
+        TEST_ASSERT_EQUAL_MESSAGE(EVENT_BTN_PRESS, fake_fsm_last_event(), cases[i].description);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, fake_fsm_event_count(), cases[i].description);
     }
 }
 
-// ---------------------------------------------------------
-// Parameterized test: EVENT_BTN_RELEASE (stable_state 1 -> raw_level 0)
-// Requires: PRESS first, then ISR + 3 debounce ticks
-// ---------------------------------------------------------
 void test_app_tick_release_parameterized(void)
 {
-    button_test_t tests[] = {
-        {.sequence = {0, 0, 0, 0}, .expected_event = EVENT_BTN_RELEASE},
-        {.sequence = {0, 0, 0, 0}, .expected_event = EVENT_BTN_RELEASE},
-        {.sequence = {0, 0, 0, 0}, .expected_event = EVENT_BTN_RELEASE}};
+    const input_case_t cases[] = {
+        {"Release at debounce threshold", {0, 0, 0}, 3},
+        {"Bounce then stable release", {0, 1, 0, 0, 0}, 5},
+        {"Release followed by a stable low level", {0, 0, 0, 0, 0}, 5},
+    };
 
-    const int num_tests = sizeof(tests) / sizeof(tests[0]);
-
-    for (int i = 0; i < num_tests; i++)
+    for (unsigned int i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
-        fake_hal_reset();
-        fake_fsm_reset();
-        button_init();
-        sm_init();
+        init_event_test();
+        establish_pressed_state();
+        run_sequence(cases[i].levels, cases[i].length);
 
-        // First simulate a PRESS so stable_state becomes 1
-        fake_button_isr(1);
-        fake_hal_set_tick(0);
-        app_tick();
-        fake_hal_set_tick(1);
-        app_tick();
-        fake_hal_set_tick(2);
-        app_tick();
-
-        // Now test RELEASE: ISR + 3 debounce ticks
-        for (int t = 0; t < 4; t++)
-        {
-            fake_button_isr(tests[i].sequence[t]);
-            fake_hal_set_tick(3 + t);
-            app_tick();
-        }
-
-        TEST_ASSERT_EQUAL(tests[i].expected_event, fake_fsm_last_event());
+        TEST_ASSERT_FALSE(button_is_pressed());
+        TEST_ASSERT_EQUAL_MESSAGE(EVENT_BTN_RELEASE, fake_fsm_last_event(), cases[i].description);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(1, fake_fsm_event_count(), cases[i].description);
     }
 }
 
-// ---------------------------------------------------------
-// Parameterized test: app_init() resets HAL and button
-// ---------------------------------------------------------
 void test_app_init_parameterized(void)
 {
-    // Dirty initial state
-    hal_get_tick();        // just to touch HAL, if needed
-    fake_button_isr(1); // raw_level = 1, button "dirty"
+    /* Initialize with the real callback, then dirty each observed state. */
+    const int press[] = {1, 1, 1};
+    app_init();
+    run_sequence(press, sizeof(press) / sizeof(press[0]));
+    TEST_ASSERT_TRUE(button_is_pressed());
+    TEST_ASSERT_EQUAL(STATE_ON, sm_get_state());
+    fake_hal_set_tick(250);
+    TEST_ASSERT_EQUAL_UINT32(250, hal_get_tick());
 
     app_init();
 
-    // HAL tick should be reset by fake_hal_reset() behind hal_get_tick
     TEST_ASSERT_EQUAL_UINT32(0, hal_get_tick());
-
-    // Button should be in a clean, not-pressed state after button_init()
     TEST_ASSERT_FALSE(button_is_pressed());
+    TEST_ASSERT_EQUAL(STATE_OFF, sm_get_state());
 }
 
-// ---------------------------------------------------------
-// Parameterized test: No event when raw level is stable (no change)
-// ---------------------------------------------------------
 void test_app_tick_no_event_parameterized(void)
 {
-    const int sequences[][5] = {
-        {0, 0, 0, 0, 0}, // stable 0 → no event
-        {1, 1, 1, 1, 1}, // stable 1 → no event (after press)
-        {0, 0, 0, 0, 0}  // stable 0 → no event
-    };
-
-    const int num_tests = sizeof(sequences) / sizeof(sequences[0]);
-
-    for (int i = 0; i < num_tests; i++)
+    /* Stable idle level, with and without new raw input samples. */
+    for (int inject = 0; inject <= 1; inject++)
     {
-        app_init();
+        init_event_test();
 
-        // If sequence is stable 1, generate a PRESS first
-        if (sequences[i][0] == 1)
-        {
-            fake_button_isr(1);
-            fake_hal_set_tick(0);
-            app_tick();
-            fake_hal_set_tick(1);
-            app_tick();
-            fake_hal_set_tick(2);
-            app_tick();
-            fake_hal_set_tick(3);
-            app_tick(); // EVENT_BTN_PRESS
-
-            fake_fsm_reset(); // clear event
-        }
-
-        // Now run the stable sequence
         for (int t = 0; t < 5; t++)
         {
-            fake_button_isr(sequences[i][t]);
-            fake_hal_set_tick(10 + t);
-            app_tick();
+            if (inject)
+                fake_button_isr(0);
+            tick_app();
         }
 
         TEST_ASSERT_EQUAL(EVENT_NONE, fake_fsm_last_event());
+        TEST_ASSERT_EQUAL_UINT32(0, fake_fsm_event_count());
     }
 }
 
-// ---------------------------------------------------------
-// Parameterized test: Bounce resets debounce counter (no event)
-// ---------------------------------------------------------
 void test_app_tick_bounce_parameterized(void)
 {
-    const int sequences[][3] = {
-        {1, 0, 1},
-        {0, 1, 0},
-        {1, 0, 1}};
+    const input_case_t cases[] = {
+        {"Alternating, starting high", {1, 0, 1}, 3},
+        {"Alternating, starting low", {0, 1, 0}, 3},
+        {"Two incomplete high pulses", {1, 1, 0, 1, 1, 0}, 6},
+    };
 
-    const int num_tests = sizeof(sequences) / sizeof(sequences[0]);
-
-    for (int i = 0; i < num_tests; i++)
+    for (unsigned int i = 0; i < sizeof(cases) / sizeof(cases[0]); i++)
     {
-        app_init();
+        init_event_test();
+        run_sequence(cases[i].levels, cases[i].length);
 
-        for (int t = 0; t < 3; t++)
-        {
-            fake_button_isr(sequences[i][t]);
-            fake_hal_set_tick(t);
-            app_tick();
-        }
-
-        TEST_ASSERT_EQUAL(EVENT_NONE, fake_fsm_last_event());
+        TEST_ASSERT_FALSE(button_is_pressed());
+        TEST_ASSERT_EQUAL_MESSAGE(EVENT_NONE, fake_fsm_last_event(), cases[i].description);
+        TEST_ASSERT_EQUAL_UINT32_MESSAGE(0, fake_fsm_event_count(), cases[i].description);
     }
 }
 
-// ---------------------------------------------------------
-// Parameterized test: Stable but already pressed → no new event
-// ---------------------------------------------------------
 void test_app_tick_stable_no_new_event_parameterized(void)
 {
-    const int sequences[][5] = {
-        {1, 1, 1, 1, 1},
-        {1, 1, 1, 1, 1},
-        {1, 1, 1, 1, 1}};
-
-    const int num_tests = sizeof(sequences) / sizeof(sequences[0]);
-
-    for (int i = 0; i < num_tests; i++)
+    /* A held button must not produce another event, either with repeated
+     * high samples or without any new interrupt. */
+    for (int inject = 0; inject <= 1; inject++)
     {
-        app_init();
+        init_event_test();
+        establish_pressed_state();
 
-        // First generate a PRESS
-        fake_button_isr(1);
-        fake_hal_set_tick(0);
-        app_tick();
-        fake_hal_set_tick(1);
-        app_tick();
-        fake_hal_set_tick(2);
-        app_tick();
-        fake_hal_set_tick(3);
-        app_tick(); // EVENT_BTN_PRESS
-
-        fake_fsm_reset(); // clear event
-
-        // Now stable 1 → no new event
         for (int t = 0; t < 5; t++)
         {
-            fake_button_isr(sequences[i][t]);
-            fake_hal_set_tick(10 + t);
-            app_tick();
+            if (inject)
+                fake_button_isr(1);
+            tick_app();
         }
 
+        TEST_ASSERT_TRUE(button_is_pressed());
         TEST_ASSERT_EQUAL(EVENT_NONE, fake_fsm_last_event());
+        TEST_ASSERT_EQUAL_UINT32(0, fake_fsm_event_count());
     }
 }

@@ -16,8 +16,6 @@ subprocess.check_call([
     "cmake",
     "-G", "MinGW Makefiles",
     "-DCMAKE_C_COMPILER=C:/msys64/mingw64/bin/gcc.exe",
-    "-DCMAKE_C_FLAGS=--coverage",
-    "-DCMAKE_EXE_LINKER_FLAGS=--coverage",
     "-DENABLE_COVERAGE=ON",
     ".."
 ])

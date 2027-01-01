@@ -18,13 +18,13 @@ typedef struct
 static const test_entry_t tests[] = {
     {"test_state_transitions", test_state_transitions_parameterized},
     {"test_blink_toggles_led_after_interval", test_blink_toggles_led_after_interval_parameterized},
-    {"test_blink_timeout", test_blink_timeout_behavior_parameterized},
-    {"test_timer_resets", test_timer_resets_on_state_change_parameterized},
-    {"test_next_state_returns", test_next_state_returns_current_when_no_transition_parameterized},
+    {"test_blink_timeout_behavior", test_blink_timeout_behavior_parameterized},
+    {"test_timer_resets_on_state_change", test_timer_resets_on_state_change_parameterized},
+    {"test_next_state_returns_current_when_no_transition", test_next_state_returns_current_when_no_transition_parameterized},
     {"test_guard_always_true", test_guard_always_true_parameterized},
-    {"test_button_press", test_button_press_scenarios_parameterized},
-    {"test_button_release", test_button_release_scenarios_parameterized},
-    {"test_button_is_pressed", test_button_is_pressed_scenarios_parameterized},
+    {"test_button_press_scenarios", test_button_press_scenarios_parameterized},
+    {"test_button_release_scenarios", test_button_release_scenarios_parameterized},
+    {"test_button_is_pressed_scenarios", test_button_is_pressed_scenarios_parameterized},
     {"test_led_init", test_led_init_parameterized},
     {"test_led_tick", test_led_tick_parameterized},
     {"test_app_tick_press", test_app_tick_press_parameterized},
@@ -41,12 +41,26 @@ int main(int argc, char **argv)
 {
     UNITY_BEGIN();
 
-    const char *exe = argv[0];
+    (void)argc;
 
-    // Run the test that matches the executable name
+    // Compare the executable basename (with the Windows .exe suffix removed).
+    const char *exe = argv[0];
+    const char *slash = strrchr(exe, '/');
+    if (slash != NULL)
+        exe = slash + 1;
+    slash = strrchr(exe, '\\');
+    if (slash != NULL)
+        exe = slash + 1;
+
+    size_t name_len = strlen(exe);
+    if (name_len > 4 && strcmp(exe + name_len - 4, ".exe") == 0)
+        name_len -= 4;
+
+    // Run only the exact registered name.
     for (size_t i = 0; i < sizeof(tests) / sizeof(tests[0]); i++)
     {
-        if (strstr(exe, tests[i].match) != NULL)
+        if (strlen(tests[i].match) == name_len &&
+            strncmp(exe, tests[i].match, name_len) == 0)
         {
             RUN_TEST(tests[i].fn);
             return UNITY_END();

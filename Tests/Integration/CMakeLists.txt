@@ -3,93 +3,80 @@ project(IntegrationTests C)
 
 enable_testing()
 
-# ---------------------------------------------------------
-# Enable TEST mode (for DLL)
-# ---------------------------------------------------------
-# IMPORTANT: define TEST=1 on the target, not globally
-# so that button.c, fake_button_isr.c, fake_hal.c etc. all see it.
-# ---------------------------------------------------------
-
-# ---------------------------------------------------------
-# Build shared library for Python integration tests
-# ---------------------------------------------------------
+# Build the application and hardware/guard fakes as the Python test library.
+# Integration tests exercise the real FSM, not the unit-only event sink.
 add_library(stm32_sm SHARED
     ../../App/Src/state_machine.c
     ../../App/Src/button.c
     ../../App/Src/led.c
     ../../App/Src/app.c
     ../../App/Src/can_loopback.c
+    ../Fakes/Src/fake_button_isr.c
+    ../Fakes/Src/fake_hal.c
+    ../Fakes/Src/fake_tguard.c
 )
 
-# TEST=1 must be applied to the target, not globally
-target_compile_definitions(stm32_sm PUBLIC TEST=1)
+target_compile_definitions(stm32_sm PRIVATE TEST=1)
 
-# ---------------------------------------------------------
-# In TEST mode, use ALL FAKE SOURCES automatically
-# ---------------------------------------------------------
-file(GLOB FAKE_SOURCES
-    "${CMAKE_CURRENT_SOURCE_DIR}/../Fakes/Src/*.c"
-)
-
-target_sources(stm32_sm PRIVATE ${FAKE_SOURCES})
-
-# ---------------------------------------------------------
-# Include directories
-# ---------------------------------------------------------
-target_include_directories(stm32_sm PUBLIC
+target_include_directories(stm32_sm PRIVATE
     ../../App/Inc
     ../Fakes/Inc
 )
 
-# ---------------------------------------------------------
-# Output DLL into Integration/lib
-# ---------------------------------------------------------
-set_target_properties(stm32_sm PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/lib
-)
+# Preserve the Windows fixture's default path. No binary is tracked in Git.
+if(WIN32)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/lib")
+    set_target_properties(stm32_sm PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/lib"
+    )
+endif()
 
-# ---------------------------------------------------------
-# Collect pytest tests
-# ---------------------------------------------------------
 execute_process(
     COMMAND pytest --collect-only -q
-    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
     OUTPUT_VARIABLE PYTEST_RAW
+    RESULT_VARIABLE PYTEST_DISCOVERY_RESULT
 )
 
-# Normalize line endings
+if(NOT PYTEST_DISCOVERY_RESULT STREQUAL "0")
+    message(FATAL_ERROR "pytest test discovery failed: ${PYTEST_DISCOVERY_RESULT}")
+endif()
+
 string(REPLACE "\r" "" PYTEST_RAW "${PYTEST_RAW}")
 string(REPLACE "\n" ";" PYTEST_LIST "${PYTEST_RAW}")
 
-# Filter only valid pytest test names
 set(PYTEST_FILTERED "")
-
-foreach(LINE ${PYTEST_LIST})
+foreach(LINE IN LISTS PYTEST_LIST)
     if(LINE MATCHES ".*\\.py::.*")
         list(APPEND PYTEST_FILTERED "${LINE}")
     endif()
 endforeach()
 
-# ---------------------------------------------------------
-# Write separation line + header to test_list.txt
-# ---------------------------------------------------------
-file(APPEND ${CMAKE_SOURCE_DIR}/Test_results/TEST/test_list.txt "\n")
-file(APPEND ${CMAKE_SOURCE_DIR}/Test_results/TEST/test_list.txt
-    "Integration tests found:\n")
+if(NOT PYTEST_FILTERED)
+    message(FATAL_ERROR "pytest test discovery found no tests.")
+endif()
 
-# ---------------------------------------------------------
-# Add each pytest test individually
-# ---------------------------------------------------------
-foreach(PYTEST_NAME ${PYTEST_FILTERED})
-    # Extract only the test name after ::
+# Write or append the inventory, depending on the configuration entry point.
+set(TEST_LIST "${CMAKE_SOURCE_DIR}/Test_results/TEST/test_list.txt")
+file(MAKE_DIRECTORY "${CMAKE_SOURCE_DIR}/Test_results/TEST")
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    file(WRITE "${TEST_LIST}" "Integration tests found:\n")
+else()
+    file(APPEND "${TEST_LIST}" "\nIntegration tests found:\n")
+endif()
+
+foreach(PYTEST_NAME IN LISTS PYTEST_FILTERED)
     string(REGEX REPLACE ".*::" "" PYTEST_SHORT "${PYTEST_NAME}")
 
-    # Add test to CTest
-    add_test(NAME ${PYTEST_SHORT}
-        COMMAND pytest -q ${PYTEST_NAME}
-        WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+    add_test(NAME "${PYTEST_SHORT}"
+        COMMAND pytest -q "${PYTEST_NAME}"
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    )
 
-    # Write to test_list.txt in same format as unit tests
-    file(APPEND ${CMAKE_SOURCE_DIR}/Test_results/TEST/test_list.txt
-        "- ${PYTEST_SHORT}\n")
+    # CTest always loads the library produced by this build on either host.
+    set_tests_properties("${PYTEST_SHORT}" PROPERTIES
+        ENVIRONMENT "LIB_STM32_PATH=$<TARGET_FILE:stm32_sm>"
+    )
+
+    file(APPEND "${TEST_LIST}" "- ${PYTEST_SHORT}\n")
 endforeach()

@@ -6,7 +6,7 @@
  * transitions, executes entry/exit/state actions, maintains an internal
  * state timer, and sends a CAN frame whenever a state transition occurs.
  * LED behavior is delegated to the LED driver, while CAN reporting uses
- * the generic CAN interface (loopback in TEST mode).
+ * the generic CAN interface (loopback in both target and TEST builds).
  */
 
 #include "state_machine.h"
@@ -22,10 +22,8 @@
 static state_t current_state;
 static uint32_t state_timer = 0;
 static Led fsm_led;
-static bool led_state = false;
 
 /* CAN driver */
-extern const can_driver_t CAN_LOOPBACK;
 static const can_driver_t *can = &CAN_LOOPBACK;
 
 /* ---------------- ENTRY ACTIONS ---------------- */
@@ -36,14 +34,12 @@ static void entry_common(void)
     fsm_led.last_tick = hal_get_tick();
 }
 
-static void entry_off(void)        { led_state = false; entry_common(); }
-static void entry_on(void)         { led_state = true;  entry_common(); }
 static void entry_blink_slow(void) { entry_common(); fsm_led.period_ms = 1000; }
 static void entry_blink_fast(void) { entry_common(); fsm_led.period_ms = 200; }
 
 static action_fn_t entry_actions[STATE_COUNT] = {
-    [STATE_OFF]        = entry_off,
-    [STATE_ON]         = entry_on,
+    [STATE_OFF]        = entry_common,
+    [STATE_ON]         = entry_common,
     [STATE_BLINK_SLOW] = entry_blink_slow,
     [STATE_BLINK_FAST] = entry_blink_fast
 };

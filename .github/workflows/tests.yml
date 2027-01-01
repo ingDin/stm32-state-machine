@@ -22,7 +22,7 @@ jobs:
         env:
           CC: gcc
           CXX: g++
-        run: cmake -S Tests/Unit -B build_unit -G "MinGW Makefiles"
+        run: cmake -S Tests/Unit -B build_unit -G "MinGW Makefiles" -DENABLE_COVERAGE=ON
 
       - name: Build UNIT tests
         run: cmake --build build_unit
@@ -31,17 +31,14 @@ jobs:
         run: ctest --test-dir build_unit --output-on-failure
 
       - name: Generate Coverage
-        run: |
-          gcovr -r . --object-directory build_unit --exclude "Tests/Integration" --exclude "Tests/Integration/*" --xml-pretty -o coverage.xml
-          gcovr -r . --object-directory build_unit --exclude "Tests/Integration" --exclude "Tests/Integration/*" --html-details -o coverage.html
+        run: cmake --build build_unit --target coverage
 
       - name: Upload Coverage
         uses: actions/upload-artifact@v4
         with:
           name: coverage
-          path: |
-            coverage.xml
-            coverage.html
+          path: Tests/Unit/Test_results/COVERAGE/
+          if-no-files-found: error
 
   integration-tests:
     runs-on: windows-latest
@@ -60,10 +57,6 @@ jobs:
       - name: Configure integration tests
         run: |
           cmake -S Tests/Integration -B build_integration -G "MinGW Makefiles" -DCMAKE_C_COMPILER=gcc
-
-      - name: Remove existing DLL
-        run: |
-          Remove-Item "Tests/Integration/lib/libstm32_sm.dll" -ErrorAction SilentlyContinue
 
       - name: Build integration tests
         run: cmake --build build_integration

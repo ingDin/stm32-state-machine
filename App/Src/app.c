@@ -40,7 +40,7 @@ void app_tick(void)
     sm_tick();
 
     can_frame_t f;
-    // CRX CAN
+    /* Drain software loopback frames; no RX action is defined yet. */
     while (can->receive(&f))
     {
         /* CAN RX frame available */

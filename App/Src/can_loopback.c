@@ -8,7 +8,7 @@
  * modules to exercise CAN logic without requiring hardware support.
  *
  * The driver conforms to the generic can_driver_t interface and is used
- * as a drop‑in replacement for hardware CAN in TEST builds.
+ * as the software backend in both target and host test builds.
  */
 
 #include "can_if.h"

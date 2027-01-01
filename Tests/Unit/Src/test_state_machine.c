@@ -104,8 +104,8 @@ void test_blink_toggles_led_after_interval_parameterized(void)
     // Arrange: define blink interval test cases
     // ---------------------------------------------------------
     blink_case_t cases[] = {
-        {STATE_BLINK_SLOW, 1000, 0, "BLINK_SLOW interval"},
-        {STATE_BLINK_FAST, 250, 0, "BLINK_FAST interval"},
+        {STATE_BLINK_SLOW, 1000, 1, "BLINK_SLOW interval"},
+        {STATE_BLINK_FAST, 200, 1, "BLINK_FAST interval"},
     };
 
     const int num_cases = sizeof(cases) / sizeof(cases[0]);
@@ -132,6 +132,7 @@ void test_blink_toggles_led_after_interval_parameterized(void)
         // ---------------------------------------------------------
         // Act: before interval → no toggle expected
         // ---------------------------------------------------------
+        fake_hal_set_tick(cases[i].tick - 1);
         sm_tick();
         TEST_ASSERT_EQUAL_MESSAGE(
             0,
@@ -148,7 +149,7 @@ void test_blink_toggles_led_after_interval_parameterized(void)
         // Assert
         // ---------------------------------------------------------
         TEST_ASSERT_EQUAL_MESSAGE(
-            1,
+            cases[i].expected_toggles,
             fake_hal_get_toggle_count(),
             cases[i].description);
     }
@@ -246,15 +247,17 @@ void test_timer_resets_on_state_change_parameterized(void)
         fake_hal_reset();
         fake_hal_set_tick(0);
 
-        // Let the timer increment in the initial state
-        sm_tick();
-        TEST_ASSERT_TRUE(sm_get_timer() > 0);
-
-        // Apply required button presses to reach target state
-        for (int p = 0; p < cases[i].num_presses_before_transition; p++)
+        // Enter the predecessor state, then dirty its timer.
+        for (int p = 1; p < cases[i].num_presses_before_transition; p++)
         {
             sm_handle_event(EVENT_BTN_PRESS);
         }
+
+        sm_tick();
+        TEST_ASSERT_TRUE(sm_get_timer() > 0);
+
+        // Exercise the particular transition whose reset is being tested.
+        sm_handle_event(EVENT_BTN_PRESS);
 
         // ---------------------------------------------------------
         // Assert: verify state after transition

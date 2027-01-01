@@ -62,5 +62,5 @@ int fake_hal_get_toggle_count(void)
 
 void hal_write_led(int state)
 {
-    // no-action
+    (void)state; // No physical output level is modeled by this fake.
 }
